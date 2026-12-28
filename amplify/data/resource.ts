@@ -11,7 +11,9 @@ const schema = a.schema({
     .model({
       content: a.string(),
     })
-    .authorization((allow) => [allow.guest()]),
+    // allow.owner(): cada Todo queda "firmado" por el usuario que lo crea,
+    // y SOLO ese dueño puede leerlo, editarlo o borrarlo. Nadie más lo ve.
+    .authorization((allow) => [allow.owner()]),
 });
 
 export type Schema = ClientSchema<typeof schema>;
@@ -19,7 +21,9 @@ export type Schema = ClientSchema<typeof schema>;
 export const data = defineData({
   schema,
   authorizationModes: {
-    defaultAuthorizationMode: 'identityPool',
+    // userPool: exige que el usuario haya iniciado sesión (Cognito).
+    // Se acabó el acceso de invitado anónimo.
+    defaultAuthorizationMode: 'userPool',
   },
 });
 
