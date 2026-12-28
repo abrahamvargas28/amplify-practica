@@ -1,121 +1,88 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
+import { generateClient } from 'aws-amplify/data'
+import type { Schema } from '../amplify/data/resource'
 import './App.css'
 
+// Cliente para hablar con la base de datos (tu modelo "Todo").
+// Está tipado con tu Schema, así que TypeScript te ayuda y autocompleta.
+const client = generateClient<Schema>()
+
 function App() {
-  const [count, setCount] = useState(0)
+  // Aquí guardamos en memoria la lista de todos que viene de DynamoDB.
+  const [todos, setTodos] = useState<Array<Schema['Todo']['type']>>([])
+
+  // Al cargar la pantalla, nos "suscribimos" a la tabla Todo:
+  // observeQuery mantiene la lista actualizada en tiempo real.
+  useEffect(() => {
+    const sub = client.models.Todo.observeQuery().subscribe({
+      next: (data) => setTodos([...data.items]),
+    })
+    // Al salir de la pantalla, cancelamos la suscripción.
+    return () => sub.unsubscribe()
+  }, [])
+
+  // Crear un Todo nuevo (se guarda en DynamoDB al instante).
+  function createTodo() {
+    const content = window.prompt('¿Qué quieres agregar?')
+    if (content) {
+      client.models.Todo.create({ content })
+    }
+  }
+
+  // Borrar un Todo por su id.
+  function deleteTodo(id: string) {
+    client.models.Todo.delete({ id })
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <main style={{ maxWidth: 560, margin: '3rem auto', fontFamily: 'system-ui, sans-serif' }}>
+      <h1>📝 Mis Todos</h1>
+      <p style={{ color: '#555' }}>
+        Guardados en DynamoDB a través de AppSync. ¡Pruébalo!
+      </p>
 
-      <div className="ticks"></div>
+      <button
+        onClick={createTodo}
+        style={{
+          padding: '8px 16px',
+          fontSize: 16,
+          cursor: 'pointer',
+          borderRadius: 8,
+          border: '1px solid #4f46e5',
+          background: '#4f46e5',
+          color: 'white',
+        }}
+      >
+        + Nuevo Todo
+      </button>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <ul style={{ listStyle: 'none', padding: 0, marginTop: 24 }}>
+        {todos.map((todo) => (
+          <li
+            key={todo.id}
+            onClick={() => deleteTodo(todo.id)}
+            title="Clic para borrar"
+            style={{
+              padding: '12px 16px',
+              marginBottom: 8,
+              borderRadius: 8,
+              background: '#f3f4f6',
+              cursor: 'pointer',
+            }}
+          >
+            {todo.content}
+          </li>
+        ))}
+      </ul>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {todos.length === 0 && (
+        <p style={{ color: '#999' }}>Aún no hay todos. Crea el primero 👆</p>
+      )}
+
+      <p style={{ color: '#999', fontSize: 13, marginTop: 24 }}>
+        💡 Haz clic en un Todo para borrarlo.
+      </p>
+    </main>
   )
 }
 
