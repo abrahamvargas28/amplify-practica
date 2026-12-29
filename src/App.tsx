@@ -42,7 +42,15 @@ function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) 
     const content = window.prompt('¿Qué quieres agregar?')
     if (!content) return
     try {
-      await client.models.Todo.create({ content })
+      // Amplify Data NO lanza excepción cuando AppSync rechaza la escritura:
+      // devuelve los fallos en el campo `errors` del resultado. Hay que
+      // revisarlo antes de dar la operación por exitosa.
+      const { errors } = await client.models.Todo.create({ content })
+      if (errors?.length) {
+        console.error(errors)
+        setActionError('No se pudo guardar el Todo. Intenta de nuevo.')
+        return
+      }
       setActionError(null) // limpia solo el error de acción, no el de carga
     } catch (err) {
       console.error(err)
@@ -52,7 +60,12 @@ function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) 
 
   async function deleteTodo(id: string) {
     try {
-      await client.models.Todo.delete({ id })
+      const { errors } = await client.models.Todo.delete({ id })
+      if (errors?.length) {
+        console.error(errors)
+        setActionError('No se pudo borrar el Todo. Intenta de nuevo.')
+        return
+      }
       setActionError(null) // limpia solo el error de acción, no el de carga
     } catch (err) {
       console.error(err)
