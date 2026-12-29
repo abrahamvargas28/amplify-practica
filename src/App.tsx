@@ -10,21 +10,29 @@ const client = generateClient<Schema>()
 
 /**
  * TodoList vive DENTRO de <Authenticator>, así que solo se monta cuando
- * YA hay una sesión iniciada. Eso arregla el problema que detectó CodeRabbit:
- * observeQuery() ahora corre siempre con un usuario autenticado.
+ * ya hay sesión: observeQuery() siempre corre con un usuario autenticado.
  */
 function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) {
   const [todos, setTodos] = useState<Array<Schema['Todo']['type']>>([])
-  const [error, setError] = useState<string | null>(null)
+
+  // Dos errores SEPARADOS (recomendación de CodeRabbit):
+  //  - loadError: problema al CARGAR la lista (la suscripción).
+  //  - actionError: problema al CREAR o BORRAR (una mutación).
+  // Un éxito al crear/borrar NO debe borrar el aviso de carga, porque
+  // la lista podría seguir desactualizada.
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
-    // Nos suscribimos a los Todos del usuario logueado. Si algo falla
-    // (sesión caída, red), lo mostramos en pantalla en vez de callarlo.
     const sub = client.models.Todo.observeQuery().subscribe({
-      next: (data) => setTodos([...data.items]),
+      next: (data) => {
+        setTodos([...data.items])
+        // Solo se limpia el error de carga cuando la observación se recupera.
+        setLoadError(null)
+      },
       error: (err) => {
         console.error(err)
-        setError('No se pudieron cargar tus Todos. Revisa tu conexión o vuelve a iniciar sesión.')
+        setLoadError('No se pudieron cargar tus Todos. Revisa tu conexión o vuelve a iniciar sesión.')
       },
     })
     return () => sub.unsubscribe()
@@ -35,22 +43,31 @@ function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) 
     if (!content) return
     try {
       await client.models.Todo.create({ content })
-      setError(null)
+      setActionError(null) // limpia solo el error de acción, no el de carga
     } catch (err) {
       console.error(err)
-      setError('No se pudo guardar el Todo. Intenta de nuevo.')
+      setActionError('No se pudo guardar el Todo. Intenta de nuevo.')
     }
   }
 
   async function deleteTodo(id: string) {
     try {
       await client.models.Todo.delete({ id })
-      setError(null)
+      setActionError(null) // limpia solo el error de acción, no el de carga
     } catch (err) {
       console.error(err)
-      setError('No se pudo borrar el Todo. Intenta de nuevo.')
+      setActionError('No se pudo borrar el Todo. Intenta de nuevo.')
     }
   }
+
+  const bannerStyle = {
+    background: '#fef2f2',
+    color: '#b91c1c',
+    border: '1px solid #fecaca',
+    borderRadius: 8,
+    padding: '10px 14px',
+    marginBottom: 8,
+  } as const
 
   return (
     <main
@@ -67,19 +84,8 @@ function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) 
         Estos Todos son <strong>solo tuyos</strong> (guardados con tu dueño en DynamoDB).
       </p>
 
-      {error && (
-        <p
-          style={{
-            background: '#fef2f2',
-            color: '#b91c1c',
-            border: '1px solid #fecaca',
-            borderRadius: 8,
-            padding: '10px 14px',
-          }}
-        >
-          ⚠️ {error}
-        </p>
-      )}
+      {loadError && <p style={bannerStyle}>⚠️ {loadError}</p>}
+      {actionError && <p style={bannerStyle}>⚠️ {actionError}</p>}
 
       <button
         onClick={createTodo}
@@ -115,7 +121,7 @@ function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) 
         ))}
       </ul>
 
-      {todos.length === 0 && !error && (
+      {todos.length === 0 && !loadError && (
         <p style={{ color: '#999' }}>Aún no hay todos. Crea el primero 👆</p>
       )}
 
@@ -141,9 +147,9 @@ function App() {
   return (
     <Authenticator>
       {({ signOut, user }) => (
-        // key={user.userId}: si cambia la cuenta, React reinicia TodoList
-        // por completo (estado nuevo, suscripción nueva). Así NUNCA se ven
-        // los Todos en caché del usuario anterior. (Fix de CodeRabbit)
+        // key={user.userId}: al cambiar de cuenta, React reinicia TodoList
+        // por completo (estado y suscripción nuevos). Evita ver Todos en
+        // caché del usuario anterior.
         <TodoList key={user?.userId} signOut={signOut} user={user} />
       )}
     </Authenticator>
