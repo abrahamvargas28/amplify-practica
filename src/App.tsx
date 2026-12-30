@@ -95,7 +95,7 @@ function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) 
         fontFamily: 'system-ui, sans-serif',
       }}
     >
-      <h1>📝 Mis Todos</h1>
+      <h1> 📝 Mis Pendientes </h1>
       <p style={{ color: '#555' }}>
         Hola, <strong>{user?.signInDetails?.loginId ?? 'usuario'}</strong> 👋
         <br />
@@ -117,7 +117,7 @@ function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) 
           color: 'white',
         }}
       >
-        + Nuevo Todo
+        Agregar a la lista
       </button>
 
       <ul style={{ listStyle: 'none', padding: 0, marginTop: 24 }}>
