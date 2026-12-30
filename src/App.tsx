@@ -22,11 +22,16 @@ function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) 
   // la lista podría seguir desactualizada.
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  // loaded: ¿ya llegó el PRIMER snapshot de la suscripción? Mientras es false,
+  // todos=[] significa "cargando", no "no hay nada". Evita mostrar el mensaje
+  // de lista vacía por un instante a un usuario que sí tiene Todos.
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     const sub = client.models.Todo.observeQuery().subscribe({
       next: (data) => {
         setTodos([...data.items])
+        setLoaded(true)
         // Solo se limpia el error de carga cuando la observación se recupera.
         setLoadError(null)
       },
@@ -94,7 +99,7 @@ function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) 
       <p style={{ color: '#555' }}>
         Hola, <strong>{user?.signInDetails?.loginId ?? 'usuario'}</strong> 👋
         <br />
-        Estos Todos son <strong>solo tuyos</strong> (guardados con tu dueño en DynamoDB).
+               Listado de tareas que debo realizar
       </p>
 
       {loadError && <p style={bannerStyle}>⚠️ {loadError}</p>}
@@ -134,7 +139,7 @@ function TodoList({ signOut, user }: { signOut?: () => void; user?: AuthUser }) 
         ))}
       </ul>
 
-      {todos.length === 0 && !loadError && (
+      {loaded && todos.length === 0 && !loadError && (
         <p style={{ color: '#999' }}>Aún no hay todos. Crea el primero 👆</p>
       )}
 

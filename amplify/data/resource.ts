@@ -1,10 +1,10 @@
 import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
 
-/*== STEP 1 ===============================================================
-The section below creates a Todo database table with a "content" field. Try
-adding a new "isDone" field as a boolean. The authorization rule below
-specifies that any unauthenticated user can "create", "read", "update", 
-and "delete" any "Todo" records.
+/*== Tabla Todo ===========================================================
+Crea una tabla "Todo" con un campo "content". La regla de autorización de
+abajo (allow.owner + userPool) exige que el usuario haya iniciado sesión con
+Cognito, y cada Todo queda firmado por su dueño: SOLO ese dueño puede crear,
+leer, editar o borrar sus propios registros. No hay acceso de invitado.
 =========================================================================*/
 const schema = a.schema({
   Todo: a
